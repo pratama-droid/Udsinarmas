@@ -1,4 +1,6 @@
+
 <?php
+
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -6,23 +8,63 @@ use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    public function showLogin() { return view('auth.login'); }
-
-    public function login(Request $request)
+    /**
+     * Menampilkan halaman login.
+     */
+    public function showLogin()
     {
-        $cred = $request->validate(['email' => 'required|email', 'password' => 'required']);
-        if (Auth::attempt($cred, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            return redirect()->intended(route('dashboard'));
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
         }
-        return back()->withErrors(['email' => 'Email atau password salah.'])->onlyInput('email');
+
+        return view('auth.login');
     }
 
+    /**
+     * Memproses login pengguna.
+     */
+    public function login(Request $request)
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (Auth::attempt(
+            $credentials,
+            $request->boolean('remember')
+        )) {
+            // Regenerasi session setelah login
+            $request->session()->regenerate();
+
+            // Arahkan pengguna ke dashboard
+            return redirect()->intended(
+                route('dashboard')
+            );
+        }
+
+        // Jika login gagal
+        return back()
+            ->withErrors([
+                'email' => 'Email atau password salah.',
+            ])
+            ->onlyInput('email');
+    }
+
+    /**
+     * Memproses logout pengguna.
+     */
     public function logout(Request $request)
     {
         Auth::logout();
+
+        // Hapus session pengguna
         $request->session()->invalidate();
+
+        // Regenerasi token keamanan
         $request->session()->regenerateToken();
-        return redirect()->route('login');
+
+        return redirect()->route('login')
+            ->with('success', 'Berhasil logout.');
     }
 }
